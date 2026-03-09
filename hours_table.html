@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Consultant Hours Table</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f5f5f5;
+      color: #222;
+      padding: 2rem;
+    }
+
+    h1 { font-size: 1.4rem; margin-bottom: 1.5rem; }
+
+    .card {
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 1.25rem;
+      margin-bottom: 1rem;
+      max-width: 900px;
+    }
+
+    .card-title {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #888;
+      margin-bottom: 0.75rem;
+    }
+
+    /* Date chips */
+    .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.75rem; min-height: 1.5rem; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 0.3rem;
+      background: #f0f0f0; border: 1px solid #ccc;
+      border-radius: 4px; padding: 2px 8px; font-size: 0.85rem;
+    }
+    .chip button {
+      background: none; border: none; cursor: pointer;
+      color: #999; font-size: 0.9rem; line-height: 1; padding: 0;
+    }
+    .chip button:hover { color: #c00; }
+
+    .date-row { display: flex; gap: 0.5rem; align-items: center; }
+
+    /* Inputs */
+    input[type="date"], input[type="text"], input[type="number"] {
+      border: 1px solid #ccc;
+      border-radius: 5px;
+      padding: 5px 9px;
+      font-size: 0.875rem;
+      font-family: inherit;
+      outline: none;
+    }
+    input:focus { border-color: #555; }
+
+    /* Consultants */
+    .consultant-entry {
+      border: 1px solid #e0e0e0;
+      border-radius: 6px;
+      padding: 0.75rem;
+      margin-bottom: 0.6rem;
+      background: #fafafa;
+    }
+    .consultant-header { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; }
+    .consultant-header input { flex: 1; }
+    .remove-btn {
+      background: none; border: 1px solid #ddd; border-radius: 4px;
+      cursor: pointer; color: #999; font-size: 0.9rem;
+      padding: 3px 7px; line-height: 1;
+    }
+    .remove-btn:hover { border-color: #c00; color: #c00; }
+
+    .hours-grid { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .hours-field label { display: block; font-size: 0.75rem; color: #666; margin-bottom: 2px; }
+    .hours-field input { width: 64px; text-align: center; }
+
+    /* Buttons */
+    .btn {
+      padding: 6px 14px; border-radius: 5px; border: 1px solid #ccc;
+      font-size: 0.875rem; font-family: inherit; cursor: pointer;
+      background: #fff; color: #333;
+    }
+    .btn:hover { background: #f0f0f0; }
+    .btn-primary { background: #222; color: #fff; border-color: #222; }
+    .btn-primary:hover { background: #444; border-color: #444; }
+
+    .actions { display: flex; gap: 0.5rem; max-width: 900px; margin-bottom: 1.5rem; }
+
+    .error { color: #c00; font-size: 0.8rem; margin-top: 0.3rem; }
+
+    /* Output table — plain */
+    #outputCard { max-width: 900px; }
+    #outputCard .card-title { margin-bottom: 0.75rem; }
+    table { border-collapse: collapse; }
+    th, td { border: 1px solid #000; padding: 4px 10px; text-align: center; font-size: 0.9rem; }
+    th:first-child, td:first-child { text-align: left; }
+    th { font-weight: 600; }
+  </style>
+</head>
+<body>
+<h1>Consultant Hours Table</h1>
+
+<!-- Dates -->
+<div class="card">
+  <div class="card-title">Dates</div>
+  <div class="chips" id="dateChips"></div>
+  <div class="date-row">
+    <input type="date" id="dateInput" />
+    <button class="btn" onclick="addDate()">+ Add Date</button>
+  </div>
+  <div class="error" id="dateError"></div>
+</div>
+
+<!-- Consultants -->
+<div class="card">
+  <div class="card-title">Consultants</div>
+  <div id="consultantList"></div>
+  <button class="btn" onclick="addConsultant()">+ Add Consultant</button>
+</div>
+
+<!-- Actions -->
+<div class="actions">
+  <button class="btn btn-primary" onclick="generateTable()">Generate Table</button>
+  <button class="btn" onclick="resetAll()">Reset</button>
+</div>
+
+<!-- Output -->
+<div class="card" id="outputCard" style="display:none;">
+  <div class="card-title">Hours</div>
+  <div id="tableOutput"></div>
+</div>
+
+<script>
+  let dates = [];
+  let consultantCount = 0;
+
+  function addDate() {
+    const input = document.getElementById("dateInput");
+    const err = document.getElementById("dateError");
+    const val = input.value;
+    if (!val) { err.textContent = "Pick a date first."; return; }
+
+    const [y, m, d] = val.split("-");
+    const formatted = `${d}/${m}/${y}`;
+
+    if (dates.includes(formatted)) { err.textContent = "Date already added."; return; }
+
+    err.textContent = "";
+    dates.push(formatted);
+    dates.sort((a, b) => {
+      const toMs = (s) => { const [dd,mm,yy] = s.split("/"); return new Date(yy,mm-1,dd); };
+      return toMs(a) - toMs(b);
+    });
+    input.value = "";
+    renderDateChips();
+    renderConsultantHours();
+  }
+
+  function removeDate(date) {
+    dates = dates.filter(d => d !== date);
+    renderDateChips();
+    renderConsultantHours();
+  }
+
+  function renderDateChips() {
+    const container = document.getElementById("dateChips");
+    container.innerHTML = dates.map(d => `
+      <span class="chip">${d}<button onclick="removeDate('${d}')">×</button></span>
+    `).join("") || '<span style="color:#aaa;font-size:0.85rem;">No dates added yet.</span>';
+  }
+
+  function addConsultant() {
+    const id = ++consultantCount;
+    const div = document.createElement("div");
+    div.className = "consultant-entry";
+    div.id = `consultant-${id}`;
+    div.innerHTML = `
+      <div class="consultant-header">
+        <input type="text" placeholder="Consultant name" id="name-${id}" />
+        <button class="remove-btn" onclick="removeConsultant(${id})">×</button>
+      </div>
+      <div class="hours-grid" id="hours-${id}"></div>
+    `;
+    document.getElementById("consultantList").appendChild(div);
+    renderHoursForConsultant(id);
+  }
+
+  function removeConsultant(id) {
+    document.getElementById(`consultant-${id}`)?.remove();
+  }
+
+  function renderConsultantHours() {
+    document.querySelectorAll(".consultant-entry").forEach(entry => {
+      const id = entry.id.replace("consultant-", "");
+      renderHoursForConsultant(id);
+    });
+  }
+
+  function renderHoursForConsultant(id) {
+    const grid = document.getElementById(`hours-${id}`);
+    if (!grid) return;
+    const existing = {};
+    grid.querySelectorAll("input").forEach(inp => {
+      existing[inp.dataset.date] = inp.value;
+    });
+    grid.innerHTML = dates.map(date => `
+      <div class="hours-field">
+        <label>${date}</label>
+        <input type="number" min="0" max="24" step="0.5"
+               id="h-${id}-${date.replace(/\//g,'-')}"
+               data-date="${date}"
+               value="${existing[date] ?? 0}"
+               placeholder="0" />
+      </div>
+    `).join("") || '<span style="color:#aaa;font-size:0.85rem;">Add dates above first.</span>';
+  }
+
+  function generateTable() {
+    const outputCard = document.getElementById("outputCard");
+    const tableOutput = document.getElementById("tableOutput");
+
+    if (!dates.length) {
+      alert("Add at least one date.");
+      return;
+    }
+
+    const entries = document.querySelectorAll(".consultant-entry");
+    if (!entries.length) {
+      alert("Add at least one consultant.");
+      return;
+    }
+
+    const rows = [];
+    for (const entry of entries) {
+      const id = entry.id.replace("consultant-", "");
+      const name = document.getElementById(`name-${id}`)?.value.trim();
+      if (!name) { alert("All consultants need a name."); return; }
+      const hours = dates.map(date => {
+        const val = document.getElementById(`h-${id}-${date.replace(/\//g,'-')}`)?.value;
+        return parseFloat(val) || 0;
+      });
+      rows.push({ name, hours });
+    }
+
+    const fmtNum = n => Number.isInteger(n) ? n : n.toFixed(1);
+
+    const headerCells = ["Consultant Name", ...dates, "Total Hours"]
+      .map(h => `<th>${h}</th>`).join("");
+
+    const bodyRows = rows.map(({ name, hours }) => {
+      const total = hours.reduce((a, b) => a + b, 0);
+      const cells = hours.map(h => `<td>${fmtNum(h)}</td>`).join("");
+      return `<tr><td>${name}</td>${cells}<td><b>${fmtNum(total)}</b></td></tr>`;
+    }).join("");
+
+    tableOutput.innerHTML = `
+      <table>
+        <thead><tr>${headerCells}</tr></thead>
+        <tbody>${bodyRows}</tbody>
+      </table>
+    `;
+    outputCard.style.display = "block";
+    outputCard.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function resetAll() {
+    dates = [];
+    consultantCount = 0;
+    renderDateChips();
+    document.getElementById("consultantList").innerHTML = "";
+    document.getElementById("outputCard").style.display = "none";
+  }
+
+  // Init with one consultant
+  addConsultant();
+</script>
+</body>
+</html>
